@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Pump-Fun Bot Panel</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #fafafa; padding: 20px; }
+    input, button, textarea { margin: 5px; padding: 6px; }
+    #logs { background: #000; color: #0f0; height: 300px; overflow: auto; padding: 10px; white-space: pre-wrap; border-radius: 5px; }
+    h2 { margin-top: 0; }
+    .status { font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h2>Pump.fun Bot Control</h2>
+
+  <div class="status">
+    Status: <span id="botStatus">Checking...</span>
+  </div>
+
+  <label>Token Mint:</label> 
+  <input id="mint" type="text" size="45" placeholder="Enter token mint"><br>
+
+  <label>Min Buy (SOL):</label> 
+  <input id="minbuy" type="number" step="0.0001" value="0.005">
+  <label>Max Buy (SOL):</label> 
+  <input id="maxbuy" type="number" step="0.0001" value="0.01"><br>
+
+  <label>Interval (ms):</label> 
+  <input id="interval" type="number" value="300000"><br>
+
+  <h3>Wallets (one private key per line)</h3>
+  <textarea id="wallets" rows="6" cols="80" placeholder="Enter private keys here..."></textarea><br>
+
+  <button onclick="startBot()">🚀 Start Bot</button>
+  <button onclick="stopBot()">🛑 Stop Bot</button>
+  <button onclick="clearLogs()">🧹 Clear Logs</button>
+
+  <h3>Logs</h3>
+  <div id="logs"></div>
+
+<script>
+  function addLog(msg){
+    const box = document.getElementById('logs');
+    box.textContent += msg + "\n";
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function startBot(){
+    const body = {
+      mint: document.getElementById('mint').value.trim(),
+      minbuy: document.getElementById('minbuy').value,
+      maxbuy: document.getElementById('maxbuy').value,
+      interval: document.getElementById('interval').value,
+      wallets: document.getElementById('wallets').value.trim().split('\n')
+    };
+
+    if (!body.mint || body.wallets.length === 0 || !body.wallets[0]) {
+      addLog("❌ Please fill all required fields.");
+      return;
+    }
+
+    addLog("🚀 Starting bot...");
+    try {
+      const res = await fetch('/start', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body)
+      });
+      const text = await res.text();
+      addLog(text);
+      updateStatus();
+    } catch (err) {
+      addLog("❌ Error starting bot: " + err.message);
+    }
+  }
+
+  async function stopBot(){
+    addLog("🛑 Stopping bot...");
+    try {
+      const res = await fetch('/stop', {method:'POST'});
+      const text = await res.text();
+      addLog(text);
+      updateStatus();
+    } catch (err) {
+      addLog("❌ Error stopping bot: " + err.message);
+    }
+  }
+
+  function clearLogs(){
+    document.getElementById('logs').textContent = '';
+  }
+
+  // Live log stream
+  const evtSrc = new EventSource('/logs');
+  evtSrc.onmessage = e => addLog(e.data);
+
+  // Optional status check (make sure /status route exists in server.js)
+  async function updateStatus(){
+    try {
+      const res = await fetch('/status');
+      const data = await res.json();
+      document.getElementById('botStatus').innerText = data.running ? '🟢 Running' : '🔴 Stopped';
+    } catch {
+      document.getElementById('botStatus').innerText = '⚠️ Unknown';
+    }
+  }
+
+  setInterval(updateStatus, 5000);
+  updateStatus();
+</script>
+</body>
+</html>
